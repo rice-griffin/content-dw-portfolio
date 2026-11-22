@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Databricks
+*.dbc
+.dbc
+.spark-warehouse/
+
+# 系统
+.DS_Store
+Thumbs.db
+
+# 临时
+*.log
+*.tmp

@@ -1,0 +1,4 @@
+# 仅用于 docs/build_images.py 出图，数据链路本身不需要本地环境
+matplotlib>=3.7
+# 中文字体：脚本默认用系统里的 xihei / Microsoft YaHei / Noto Sans CJK，
+# 缺字体时中文会显示成方框，macOS 装「黑体-简」，Linux 装 fonts-noto-cjk

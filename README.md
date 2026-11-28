@@ -88,7 +88,7 @@ Spark SQL / PySpark / Delta Lake / 分区表 / 窗口函数 / 条件聚合；Dat
 ├── ddl/              6 张表的建表语句
 ├── notebooks/
 │   ├── learning.py        全流程作业本导出：建库 → 造数 → 建表 → 清洗 → 汇总 → 指标
-│   ├── backfill_all_dt.py 按 dt 逐日回补，一次跑完七天
+│   ├── backfill_all_dt.py 按 dt 逐日回补，分区级续跑 + 单分区重试
 │   └── quality_checks.py  五类校验，一次输出
 ├── quality/
 │   ├── quality_checks.sql 五类校验 SQL，逐条粘贴到 %sql cell 执行
@@ -111,7 +111,7 @@ Spark SQL / PySpark / Delta Lake / 分区表 / 窗口函数 / 条件聚合；Dat
 2. 跑 `notebooks/learning.py` 的造数段，生成 100 万行写入 `ods_event_log`（约 1 分钟）
 3. 执行 `ddl/create_tables.sql`，逐段建 6 张表
 4. 继续跑 `learning.py`，完成 DWD 清洗、DWS 双表汇总、ADS 漏斗与分层
-5. 跑 `backfill_all_dt.py` 补齐 10-26 ~ 10-30，七天数据齐备
+5. 跑 `backfill_all_dt.py`，自动跳过已落地的分区、补齐剩余日期；中断后重跑只补失败分区
 6. 跑 `quality_checks.py`，五条校验一次输出
 7. 改 `docs/build_images.py` 里的数字后执行，四张图自动重生成
 
@@ -119,10 +119,10 @@ Spark SQL / PySpark / Delta Lake / 分区表 / 窗口函数 / 条件聚合；Dat
 
 ## 如果要上生产，还需要改什么
 
-- **调度与依赖**：目前按 cell 手点。生产要由调度系统串起 ODS→DWD→DWS→ADS，按分区依赖触发，失败只重跑受影响的分区
+- **调度与依赖**：回补脚本已实现分区级续跑与单分区重试，但仍是单机串行、无告警。生产要接调度平台，按分区依赖触发，失败自动重试并通知下游
 - **幂等写入**：`INSERT OVERWRITE` 按 `dt` 分区覆盖，替代 `INSERT INTO` 追加，否则补数会写重
 - **日常与回溯分离**：日常只算 T-1，回溯走独立的参数化任务，避免大范围重算拖垮集群
 - **质量门禁前置**：五类校验接在 DWD 之后、DWS 之前，异常直接阻断下游，而不是算完再查
 - **小文件治理**：按天分区加单日百万行会堆出大量小文件，需要定期 `OPTIMIZE` 或按大小合并
 
-以上五项均未实施。当前七天数据量下按 cell 手动执行即可跑通全链路，生产化改造不在本项目的范围内。
+以上五项中，分区续跑与重试已在回补脚本落地，其余未实施。当前七天数据量下单机串行执行即可跑通全链路，接入调度平台与增量抽取不在本项目范围内。

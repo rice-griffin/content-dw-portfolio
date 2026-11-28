@@ -1,7 +1,8 @@
 # Databricks notebook source
 # 多日回补：按 dt 逐日执行 DWD → DWS → ADS
+# 分区级续跑：启动时读 dw.dwd_event_detail 已落地的 dt，已完成的分区直接跳过
+# 单分区失败最多重试 MAX_RETRY 次，失败不影响后续分区，结束时打印待补清单
 # 前提：ods_event_log 中已有 2026-10-26 ~ 2026-11-01 七个日期的数据
-# 整段执行约 3-5 分钟，结束时输出每日行数与去重人数
 
 DATES = [
     "2026-10-26", "2026-10-27", "2026-10-28",
@@ -9,7 +10,10 @@ DATES = [
     "2026-11-01",
 ]
 
-for dt in DATES:
+MAX_RETRY = 2
+
+
+def run_dt(dt):
     # ---------- DWD：清洗 + 去重 ----------
     spark.sql(f"""
     INSERT OVERWRITE TABLE dw.dwd_event_detail PARTITION (dt = '{dt}')
@@ -124,4 +128,30 @@ for dt in DATES:
     """).first()
     print(f"{dt}  dwd={row.dwd_rows}  expose={row.expose_uv}  click={row.click_uv}  engage={row.engage_uv}")
 
-print("多日回补完成")
+
+# 断点续跑：已落地的分区不再重复计算
+try:
+    done = {r["dt"] for r in spark.sql("SELECT DISTINCT dt FROM dw.dwd_event_detail").collect()}
+except Exception:
+    done = set()
+
+failed = []
+for dt in DATES:
+    if dt in done:
+        print(f"{dt}  已落地，跳过")
+        continue
+    ok = False
+    for attempt in range(1, MAX_RETRY + 1):
+        try:
+            run_dt(dt)
+            ok = True
+            break
+        except Exception as e:
+            print(f"{dt}  第 {attempt} 次执行失败：{type(e).__name__}: {str(e)[:120]}")
+    if not ok:
+        failed.append(dt)
+
+if failed:
+    print("待补分区：" + "、".join(failed) + "（重跑本 cell 只会补这些分区）")
+else:
+    print("多日回补完成")

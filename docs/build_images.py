@@ -67,8 +67,9 @@ def build_architecture(path="docs/architecture.png"):
         # 表名
         ax.text(0.100, y0 + 0.045, tables, fontsize=10.2, color=INK,
                 family="monospace", va="center", zorder=4)
-        # DATA 标注
-        ax.text(0.100, y0 + 0.014, "dt = 2026-11-01 分区", fontsize=8,
+        # DATA 标注：ODS 未做分区，dt 仅为来源日期列
+        dt_note = "dt 为普通列（来源日期）" if i == 0 else "dt = 2026-11-01 分区"
+        ax.text(0.100, y0 + 0.014, dt_note, fontsize=8,
                 color=MUTED, va="bottom", zorder=4)
 
         if i < len(LAYER) - 1:
@@ -82,7 +83,7 @@ def build_architecture(path="docs/architecture.png"):
                     color=MUTED, va="center", ha="left", zorder=4)
 
     ax.text(0.5, 0.062,
-            "数据规模：ODS 100 万行 / 天　|　7 个按天分区表　|　五类数据校验　|　倾斜两阶段聚合优化",
+            "数据规模：ODS 100 万行 / 天　|　6 张表 · 5 张按天分区　|　五类数据校验　|　倾斜两阶段聚合优化",
             ha="center", va="center", fontsize=9, color=MUTED)
     plt.savefig(path, dpi=200, facecolor=BG, bbox_inches="tight", pad_inches=0.25)
     plt.close(fig)
